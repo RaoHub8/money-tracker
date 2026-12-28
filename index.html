@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Money Tracker</title>
+<meta name="theme-color" content="#1E2F57">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#FAF4E1;--card:#FFFDF6;--ink:#1F2433;--mut:#65677A;--line:#E6DCC0;--acc:#1E2F57;--good:#4B7A47;--bad:#B3402F;--serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+
+
+:root[data-theme="dark"]{--bg:#161A24;--card:#1F2431;--ink:#EDE8DA;--mut:#A5A8B8;--line:#2E3446;--acc:#3F5FA8;--good:#8CC58A;--bad:#E88A7A;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans)}
+.w{max-width:520px;margin:0 auto;padding:14px 14px 40px}
+h1{font:700 26px/1.2 var(--serif);margin:0 0 12px}
+h2{font:700 19px/1.3 var(--serif);margin:0 0 6px}
+input,select,button{font:inherit;color:inherit}
+input,select{width:100%;min-height:46px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
+textarea{width:100%;min-height:80px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.4 monospace;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+nav{display:flex;gap:6px;margin-bottom:12px}
+nav button{flex:1;min-height:46px;border:1px solid var(--line);background:var(--card);border-radius:8px;cursor:pointer;font-size:14px}
+nav button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.sub{font-size:13px;color:var(--mut)}
+.n{font:700 26px var(--serif);display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.f{display:grid;gap:8px;margin-top:8px}
+.big{width:100%;min-height:50px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;font-size:17px;cursor:pointer;margin-top:8px}
+.alt{background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:600}
+.link{background:none;border:0;color:var(--acc);font-weight:600;min-height:44px;cursor:pointer;padding:0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{min-height:46px;padding:0 16px;border:1px solid var(--acc);border-radius:23px;background:var(--card);color:var(--acc);font-weight:600;cursor:pointer}
+.b{max-width:85%;padding:10px 14px;border-radius:14px;margin:8px 0;width:fit-content}
+.bot{background:var(--bg);border:1px solid var(--line)}
+.me{background:var(--acc);color:#fff;margin-left:auto;font-weight:600}
+.row{padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top input{width:110px;text-align:right}
+.top input.nm{width:auto;flex:1;text-align:left;font-weight:600}
+.x{border:0;background:none;color:var(--mut);font-size:15px;min-width:48px;min-height:44px;cursor:pointer}
+.amt{font:700 17px var(--serif);white-space:nowrap}
+.bar{height:8px;background:var(--bg);border-radius:4px;margin:8px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}.bar i.over{background:var(--bad)}
+#toast{display:none;position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:10;padding:12px 14px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;max-width:496px;margin:0 auto}
+#toast.show{display:block}#toast.ok{background:var(--good);color:#fff}#toast.bad{background:var(--bad);color:#fff}
+</style>
+</head>
+<body>
+<div id="toast" role="status"></div>
+<div class="w">
+<h1>Money Tracker</h1>
+<nav id="nav"></nav>
+<main id="app"></main>
+</div>
+<script>
+const K='money-tracker-v1';
+const dS=()=>({banks:[],def:null,sav:null,cats:[],exp:[],svg:[],budgets:{},sal:{amt:0,done:{}},keep:{cat:null,amt:0,done:{}},rules:[],theme:"light"});
+let S=dS(),skip={};
+let tab='log',F={step:0,cat:null,amt:null,note:'',pick:false,date:null},tt,armed=null,inst=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const num=v=>{const n=parseFloat(String(v).replace(/,/g,''));return isNaN(n)?null:n};
+const fmt=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const bank=id=>S.banks.find(b=>b.id===id);
+const cat=id=>S.cats.find(c=>c.id===id);
+const pm=m=>{let[y,o]=m.split('-').map(Number);o--;if(!o){o=12;y--}return y+'-'+String(o).padStart(2,'0')};
+const mname=m=>new Date(m+'-15').toLocaleString('en-IN',{month:'long',year:'numeric'});
+const lastDay=m=>{const[y,o]=m.split('-').map(Number);return m+'-'+String(new Date(y,o,0).getDate()).padStart(2,'0')};
+const rnd=n=>Math.round(n*100)/100;
+let M=today().slice(0,7);
+const monthSpent=(cid,m=M)=>S.exp.filter(e=>e.date.slice(0,7)===m&&(!cid||e.cat===cid)).reduce((a,e)=>a+e.amt,0);
+const bud=(cid,m)=>{const k=Object.keys(S.budgets).filter(k=>k<=m&&cid in S.budgets[k]).sort();return k.length?S.budgets[k.pop()][cid]:0};
+function norm(){S.banks.forEach(b=>b.bal=Number(b.bal)||0);S.exp.forEach(e=>e.amt=Number(e.amt)||0);S.svg.forEach(x=>x.amt=Number(x.amt)||0);S.budgets=S.budgets||{};S.sal=Object.assign({amt:0,done:{}},S.sal);S.sal.amt=Number(S.sal.amt)||0;S.keep=Object.assign({cat:null,amt:0,done:{}},S.keep);S.keep.amt=Number(S.keep.amt)||0;S.rules=S.rules||[];const L={};S.cats.forEach(c=>{if(Number(c.amt)>0)L[c.id]=Number(c.amt);delete c.amt});if(Object.keys(L).length)S.budgets['2000-01']=Object.assign(L,S.budgets['2000-01']||{})}
+function load(){try{const r=localStorage.getItem(K);if(r)S=Object.assign(dS(),JSON.parse(r));norm()}catch(e){}}
+function save(){try{localStorage.setItem(K,JSON.stringify(S));return true}catch(e){toast('Couldn’t save on this device. Check your browser’s storage settings.','bad');return false}}
+function toast(m,k){const t=$('toast');t.textContent=m;t.className='show '+(k||'');clearTimeout(tt);tt=setTimeout(()=>t.className='',3000)}
+function go(t){tab=t;armed=null;render()}
+function render(){
+  const T=[['log','Log'],['plan','Plan'],['savings','Savings'],['rules','Rules'],['settings','Settings']];document.documentElement.setAttribute('data-theme',S.theme==='dark'?'dark':'light');
+  $('nav').innerHTML=T.map(t=>`<button type="button" aria-pressed="${tab===t[0]}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
+  $('app').innerHTML={log:rLog,plan:rPlan,savings:rSav,rules:rRules,settings:rSet}[tab]();
+}
+/* ---------- Log ---------- */
+const newF=()=>({step:0,cat:null,amt:null,note:'',pick:false,date:null});
+const mp=()=>`<div class="c"><label class="sub" for="mon">Month</label><input type="month" id="mon" value="${M}" onchange="setM(this.value)"></div>`;
+const dflt=()=>M===today().slice(0,7)?today():M+'-01';
+function setM(v){if(!v)return;M=v;resetF()}
+function offer(){const k=S.keep,p=pm(today().slice(0,7));if(!k.cat||!(k.amt>0)||!S.sav||!cat(k.cat)||k.done[p])return null;const a=Math.min(k.amt,bud(k.cat,p)-monthSpent(k.cat,p));return a>0?{p,a:rnd(a)}:null}
+function takeOffer(y){const o=offer();if(!o)return;if(y)S.svg.push({id:uid(),type:'Personal',amt:o.a,note:'Unused '+cat(S.keep.cat).name+' budget, '+mname(o.p),date:today(),bank:S.sav});S.keep.done[o.p]=true;save();toast(y?'Added to Personal savings':'Skipped','ok');render()}
+function getSal(){const d=bank(S.def),cm=today().slice(0,7);if(!d||S.sal.done[cm])return;S.sal.done[cm]=true;d.bal=rnd(d.bal+S.sal.amt);save();toast(`${fmt(S.sal.amt)} added to ${d.name}. Balance now ${fmt(d.bal)}`,'ok');render()}
+function rLog(){
+  const d=bank(S.def),cm=today().slice(0,7),dy=+today().slice(8,10);
+  let h=mp()+`<div class="c"><span class="sub">Spent in ${mname(M)}</span><span class="n">${fmt(monthSpent())}</span></div>`;
+  if(S.sal.amt>0&&d&&M===cm&&dy<=3&&!S.sal.done[cm]&&!skip.sal)h+=`<div class="c"><h2>Did your salary arrive?</h2><p class="sub">${fmt(S.sal.amt)} will be added to ${esc(d.name)}.</p><button class="big" onclick="getSal()">Yes, it arrived</button><button class="big alt" onclick="skip.sal=true;render()">Not yet</button></div>`;
+  const o=M===cm&&!skip.off?offer():null;
+  if(o)h+=`<div class="c"><h2>Save your unused ${esc(cat(S.keep.cat).name)} budget?</h2><p class="sub">${fmt(o.a)} was left over in ${mname(o.p)}. This adds a Personal savings record only. No bank balance changes.</p><button class="big" onclick="takeOffer(1)">Add to Personal savings</button><button class="big alt" onclick="takeOffer(0)">Skip</button></div>`;
+  if(S.banks.length)h+=`<div class="c"><h2>Bank balances</h2>`+S.banks.map(b=>`<div class="row top"><span>${esc(b.name)}${b.id===S.def?'<span class="sub"> · default</span>':b.id===S.sav?'<span class="sub"> · savings</span>':''}</span><span class="amt ${b.bal<0?'bad':''}">${fmt(b.bal)}</span></div>`).join('')+`</div>`;
+  if(!S.banks.length||!d)h+=`<div class="c"><h2>Set up a bank first</h2><p class="sub">Add a bank and mark it as your default spending bank so expenses know where to come from.</p><button class="big" onclick="go('settings')">Open Settings</button></div>`;
+  else if(!S.cats.length)h+=`<div class="c"><h2>Add a category</h2><p class="sub">Create the categories you spend on, like Food or Travel, in Plan.</p><button class="big" onclick="go('plan')">Open Plan</button></div>`;
+  else h+=`<div class="c">${rChat()}</div>`;
+  const rec=S.exp.filter(e=>e.date.slice(0,7)===M).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,40);
+  h+=`<div class="c"><h2>Expenses in ${mname(M)}</h2>`+(rec.length?rec.map(e=>{const c=cat(e.cat),b=bank(e.bank);return `<div class="row top"><div><b>${esc(c?c.name:'Removed category')}</b><span class="sub" style="display:block">${esc(e.date)} · ${esc(b?b.name:'Removed bank')}${e.note?' · '+esc(e.note):''}</span></div><div class="top"><span class="amt">${fmt(e.amt)}</span><button class="x" id="d${e.id}" onclick="delItem('exp','${e.id}')">Delete</button></div></div>`}).join(''):`<p class="sub">Nothing logged in this month yet.</p>`)+`</div>`;
+  return h;
+}
+function rChat(){
+  const d=bank(S.def),c=cat(F.cat),bub=(t,m)=>`<div class="b ${m?'me':'bot'}">${t}</div>`;
+  let h=bub('What did you spend on?');
+  if(F.step===0)h+=`<div class="chips">${S.cats.map(c=>`<button class="chip" onclick="pickCat('${c.id}')">${esc(c.name)}</button>`).join('')}</div>`;
+  if(F.step>=1)h+=bub(esc(c.name),1)+bub('How much?');
+  if(F.step===1)h+=`<div class="f"><input id="fa" inputmode="decimal" enterkeyhint="next" placeholder="Amount, like 300" aria-label="Amount" onkeydown="if(event.key==='Enter')setAmt()"><button class="big" style="margin-top:0" onclick="setAmt()">Next</button></div>`;
+  if(F.step>=2)h+=bub(fmt(F.amt),1)+bub('Want to add a note or change the date? You can skip this.');
+  if(F.step===2)h+=`<div class="f"><input id="fn" enterkeyhint="done" placeholder="What was it for?" aria-label="Note" onkeydown="if(event.key==='Enter')setNote(true)"><input id="fd" type="date" min="${M}-01" max="${lastDay(M)}" value="${dflt()}" aria-label="Date"><button class="big" style="margin-top:0" onclick="setNote(true)">Continue</button><button class="big alt" style="margin-top:0" onclick="setNote(false)">Skip</button></div>`;
+  if(F.step===3){
+    h+=bub(esc(F.note||'No note')+' · '+esc(F.date),1)+bub(`<b>${fmt(F.amt)}</b> for ${esc(c.name)}<br>From <b>${esc(d.name)}</b> (balance ${fmt(d.bal)})`);
+    if(F.pick)h+=`<p class="sub">Which bank did you pay from?</p>`+S.banks.map(b=>`<button class="big alt" onclick="logIt('${b.id}')">${esc(b.name)} · ${fmt(b.bal)}</button>`).join('');
+    else h+=`<button class="big" onclick="logIt('${d.id}')">Log it</button>`+(S.banks.length>1?`<button class="big alt" onclick="F.pick=true;render()">Choose other bank</button>`:'');
+  }
+  if(F.step>0)h+=`<button class="link" onclick="resetF()">Start over</button>`;
+  return h;
+}
+function resetF(){F=newF();render()}
+function pickCat(id){F.cat=id;F.step=1;render();$('fa').focus()}
+function setAmt(){const n=num($('fa').value);if(!n||n<=0){toast('Enter an amount above zero.','bad');return}F.amt=n;F.step=2;render();$('fn').focus()}
+function setNote(use){F.note=use?$('fn').value.trim():'';let dt=use?$('fd').value:'';if(!dt||dt<M+'-01'||dt>lastDay(M))dt=dflt();F.date=dt;F.step=3;render()}
+function logIt(bid){
+  const b=bank(bid);if(!b||!F.cat||!(F.amt>0))return;
+  S.exp.push({id:uid(),cat:F.cat,amt:F.amt,note:F.note,date:F.date||dflt(),bank:bid});
+  b.bal=rnd(Number(b.bal)-F.amt);
+  const a=F.amt;if(save())toast(`Logged ${fmt(a)} from ${b.name}. Balance now ${fmt(b.bal)}`,'ok');resetF();
+}
+/* ---------- Plan ---------- */
+function rPlan(){
+  const tot=S.cats.reduce((a,c)=>a+bud(c.id,M),0);
+  let h=mp()+`<div class="c two"><div><span class="sub">Budget</span><span class="n">${fmt(tot)}</span></div><div><span class="sub">Spent</span><span class="n">${fmt(monthSpent())}</span></div></div><div class="c"><h2>${mname(M)}</h2><p class="sub">A budget you change here applies to this month and the months after it. Earlier months stay as they were.</p>`;
+  h+=S.cats.length?S.cats.map(c=>{const a=bud(c.id,M),s=monthSpent(c.id),p=a?Math.min(100,s/a*100):0;return `<div class="row"><div class="top"><input class="nm" value="${esc(c.name)}" aria-label="Category name" onchange="editCat('${c.id}',this.value)"><input inputmode="decimal" value="${a||''}" placeholder="Budget ₹" aria-label="Budget for ${mname(M)}" onchange="editBud('${c.id}',this.value)"></div>${a?`<div class="bar"><i class="${s>a?'over':''}" style="width:${p}%"></i></div>`:''}<div class="top"><span class="sub">${fmt(s)} spent${a?` of ${fmt(a)}`:''}</span><button class="x" id="d${c.id}" onclick="delItem('cats','${c.id}')">Delete</button></div></div>`}).join(''):`<p class="sub">No categories yet. Add the ones you spend on below.</p>`;
+  return h+`</div><div class="c"><h2>Add a category</h2><div class="f"><input id="cn" placeholder="Name, like Groceries" aria-label="Category name"><input id="ca" inputmode="decimal" placeholder="Budget for ${mname(M)} (optional)" aria-label="Budget"><button class="big" style="margin-top:0" onclick="addCat()">Add category</button></div></div>`;
+}
+function addCat(){const n=$('cn').value.trim();if(!n){toast('Give the category a name.','bad');return}const c={id:uid(),name:n};S.cats.push(c);const a=num($('ca').value);if(a)(S.budgets[M]=S.budgets[M]||{})[c.id]=a;save();render()}
+function editCat(id,v){const c=cat(id);v=v.trim();if(c&&v)c.name=v;save();render()}
+function editBud(id,v){(S.budgets[M]=S.budgets[M]||{})[id]=num(v)||0;save();render()}
+/* ---------- Savings ---------- */
+function rSav(){
+  const sb=bank(S.sav),sum=t=>S.svg.filter(x=>x.type===t).reduce((a,x)=>a+x.amt,0);
+  if(!sb)return `<div class="c"><h2>Pick a savings bank</h2><p class="sub">In Settings, set one bank as your savings and emergency bank. Your savings entries will be linked to it.</p><button class="big" onclick="go('settings')">Open Settings</button></div>`;
+  let h=`<div class="c"><span class="sub">Savings bank</span><b style="display:block">${esc(sb.name)}</b><div class="two" style="margin-top:10px"><div><span class="sub">Emergency</span><span class="n good">${fmt(sum('Emergency'))}</span></div><div><span class="sub">Personal</span><span class="n good">${fmt(sum('Personal'))}</span></div></div></div>`;
+  h+=`<div class="c"><h2>Add savings</h2><div class="f"><select id="st" aria-label="Type"><option>Emergency</option><option>Personal</option></select><input id="sa" inputmode="decimal" placeholder="Amount (use a minus sign to withdraw)" aria-label="Amount"><input id="sn" placeholder="Note (optional)" aria-label="Note"><button class="big" style="margin-top:0" onclick="addSav()">Save entry</button></div></div>`;
+  h+=`<div class="c"><h2>History</h2>`+(S.svg.length?S.svg.slice().reverse().map(x=>`<div class="row top"><div><b>${x.type}</b><span class="sub" style="display:block">${esc(x.date)}${x.note?' · '+esc(x.note):''}</span></div><div class="top"><span class="amt ${x.amt<0?'bad':'good'}">${fmt(x.amt)}</span><button class="x" id="d${x.id}" onclick="delItem('svg','${x.id}')">Delete</button></div></div>`).join(''):`<p class="sub">No savings entries yet.</p>`)+`</div>`;
+  return h;
+}
+function addSav(){const n=num($('sa').value);if(!n){toast('Enter an amount.','bad');return}S.svg.push({id:uid(),type:$('st').value,amt:n,note:$('sn').value.trim(),date:today(),bank:S.sav});save();toast('Savings entry saved','ok');render()}
+/* ---------- Rules ---------- */
+function rRules(){return `<div class="c"><h2>Your money rules</h2><p class="sub">Write the habits you want to stick to. Only you see them.</p>`+(S.rules.length?S.rules.map(r=>`<div class="row top"><input class="nm" value="${esc(r.t)}" aria-label="Rule" onchange="editRule('${r.id}',this.value)"><button class="x" id="d${r.id}" onclick="delItem('rules','${r.id}')">Delete</button></div>`).join(''):`<p class="sub">No rules yet. Add your first one below.</p>`)+`</div><div class="c"><h2>Add a rule</h2><div class="f"><input id="rn" placeholder="Like: save before I spend" aria-label="Rule" onkeydown="if(event.key==='Enter')addRule()"><button class="big" style="margin-top:0" onclick="addRule()">Add rule</button></div></div>`}
+function addRule(){const t=$('rn').value.trim();if(!t){toast('Write the rule first.','bad');return}S.rules.push({id:uid(),t});save();render()}
+function editRule(id,v){const r=S.rules.find(x=>x.id===id);v=v.trim();if(r&&v)r.t=v;save();render()}
+/* ---------- Settings ---------- */
+function rSet(){
+  let h=`<div class="c"><h2>Your banks</h2><p class="sub">Balances change when you log an expense. You can edit them here any time.</p>`;
+  h+=S.banks.length?S.banks.map(b=>{const r=b.id===S.def?'def':b.id===S.sav?'sav':'oth';return `<div class="row"><div class="top"><input class="nm" value="${esc(b.name)}" aria-label="Bank name" onchange="editBank('${b.id}','name',this.value)"><input inputmode="decimal" value="${b.bal}" aria-label="Balance" onchange="editBank('${b.id}','bal',this.value)"></div><div class="top" style="margin-top:8px"><select aria-label="Role" onchange="setRole('${b.id}',this.value)"><option value="def"${r==='def'?' selected':''}>Default spending bank</option><option value="sav"${r==='sav'?' selected':''}>Savings &amp; emergency bank</option><option value="oth"${r==='oth'?' selected':''}>Additional bank</option></select><button class="x" id="d${b.id}" onclick="delItem('banks','${b.id}')">Delete</button></div></div>`}).join(''):`<p class="sub">No banks yet. Add your first one below.</p>`;
+  h+=`</div><div class="c"><h2>Add a bank</h2><div class="f"><input id="bn" placeholder="Bank name" aria-label="Bank name"><input id="bb" inputmode="decimal" placeholder="Current balance" aria-label="Balance"><button class="big" style="margin-top:0" onclick="addBank()">Add bank</button></div></div>`;
+  h+=`<div class="c"><h2>Salary</h2><p class="sub">On the 1st to 3rd of the month, Log asks if it arrived. Saying yes adds it to your default bank once for that month.</p><div class="f"><input inputmode="decimal" value="${S.sal.amt||''}" placeholder="Expected monthly salary" aria-label="Expected monthly salary" onchange="S.sal.amt=num(this.value)||0;save();render()"></div></div>`;
+  h+=`<div class="c"><h2>Month-end savings</h2><p class="sub">Pick a category and the most you want to keep from its unused budget. Log then offers to record it as Personal savings. It doesn’t move money between banks.</p><div class="f"><select aria-label="Category" onchange="S.keep.cat=this.value||null;save();render()"><option value="">No category</option>${S.cats.map(c=>`<option value="${c.id}"${S.keep.cat===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select><input inputmode="decimal" value="${S.keep.amt||''}" placeholder="Amount to keep" aria-label="Amount to keep" onchange="S.keep.amt=num(this.value)||0;save();render()"></div></div>`;
+  h+=`<div class="c"><h2>Appearance</h2><div class="f"><select aria-label="Appearance" onchange="S.theme=this.value;save();render()"><option value="light"${S.theme!=='dark'?' selected':''}>Light</option><option value="dark"${S.theme==='dark'?' selected':''}>Dark</option></select></div></div>`;
+  h+=`<div class="c"><h2>Backup</h2><p class="sub">Your data is saved in this browser on this device only. It isn’t synced or encrypted, and clearing browser data erases it. Keep a JSON backup.</p><button class="big" onclick="dl('money-tracker-backup.json',JSON.stringify(S),'application/json')">Export full backup (JSON)</button><button class="big alt" onclick="exportCsv()">Export transactions (CSV)</button><label class="sub" for="imp" style="display:block;margin-top:12px">Import a backup file</label><input id="imp" type="file" accept=".json,application/json" onchange="impFile(this)"><textarea id="bk" aria-label="Backup text" placeholder="Or paste backup text here, then tap Restore"></textarea><button class="big alt" onclick="$('bk').value=JSON.stringify(S);$('bk').select()">Show backup text</button><button class="big alt" id="rb" onclick="restore()">Restore from backup</button></div>`;
+  h+=`<div class="c"><h2>Put it on your home screen</h2><p class="sub">Open this page in Chrome, then use the menu to choose Add to Home screen.</p><button class="big" onclick="install()">Install app</button></div>`;
+  return h;
+}
+function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;document.body.appendChild(a);a.click();a.remove()}
+function exportCsv(){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';dl('money-tracker-transactions.csv',['Date,Category,Amount,Bank,Note'].concat(S.exp.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,(cat(e.cat)||{}).name,e.amt,(bank(e.bank)||{}).name,e.note].map(q).join(','))).join('\n'),'text/csv')}
+function impFile(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('bk').value=r.result;toast('File loaded. Tap Restore from backup to apply it.')};r.readAsText(f)}
+function addBank(){const n=$('bn').value.trim();if(!n){toast('Give the bank a name.','bad');return}const b={id:uid(),name:n,bal:num($('bb').value)||0};S.banks.push(b);if(!S.def)S.def=b.id;else if(!S.sav)S.sav=b.id;save();render()}
+function editBank(id,f,v){const b=bank(id);if(!b)return;if(f==='name'){v=v.trim();if(!v){render();return}}else v=num(v)||0;b[f]=v;save();render()}
+function setRole(id,r){if(S.def===id)S.def=null;if(S.sav===id)S.sav=null;if(r==='def')S.def=id;if(r==='sav')S.sav=id;save();render()}
+function restore(){let o;try{o=JSON.parse($('bk').value);if(!o||!Array.isArray(o.banks)||!Array.isArray(o.exp)||!Array.isArray(o.cats))throw 0}catch(e){toast('That isn’t a valid Money Tracker backup, so nothing was changed.','bad');return}
+  const b=$('rb');if(armed!=='restore'){armed='restore';b.textContent='Tap again to replace all data on this device';b.style.color='var(--bad)';setTimeout(()=>{if(armed==='restore'){armed=null;if(b.isConnected){b.textContent='Restore from backup';b.style.color=''}}},4000);return}
+  armed=null;S=Object.assign(dS(),o);norm();save();toast('Backup restored','ok');render()}
+function install(){if(inst){inst.prompt();inst=null}else toast('In Chrome, tap the menu and choose Add to Home screen.')}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e});
+/* ---------- Delete (tap twice) ---------- */
+function delItem(k,id){
+  const key=k+id,btn=$('d'+id);
+  if(armed!==key){armed=key;btn.textContent='Tap again';btn.style.color='var(--bad)';setTimeout(()=>{if(armed===key){armed=null;if(btn.isConnected){btn.textContent='Delete';btn.style.color=''}}},3000);return}
+  armed=null;
+  if(k==='exp'){const e=S.exp.find(x=>x.id===id),b=e&&bank(e.bank);if(b)b.bal=Math.round((Number(b.bal)+Number(e.amt))*100)/100}
+  if(k==='banks'){if(S.def===id)S.def=null;if(S.sav===id)S.sav=null}
+  S[k]=S[k].filter(x=>x.id!==id);save();render();
+}
+load();render();
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
