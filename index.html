@@ -185,6 +185,28 @@ function setRole(id,r){if(S.def===id)S.def=null;if(S.sav===id)S.sav=null;if(r===
 function restore(){let o;try{o=JSON.parse($('bk').value);if(!o||!Array.isArray(o.banks)||!Array.isArray(o.exp)||!Array.isArray(o.cats))throw 0}catch(e){toast('That isn’t a valid Money Tracker backup, so nothing was changed.','bad');return}
   const b=$('rb');if(armed!=='restore'){armed='restore';b.textContent='Tap again to replace all data on this device';b.style.color='var(--bad)';setTimeout(()=>{if(armed==='restore'){armed=null;if(b.isConnected){b.textContent='Restore from backup';b.style.color=''}}},4000);return}
   armed=null;S=Object.assign(dS(),o);norm();save();toast('Backup restored','ok');render()}
+function loadSharedBackup(){
+  const url=new URL(location.href),isShared=url.searchParams.has('share-target'),hasError=url.searchParams.has('share-error');
+  if(!isShared&&!hasError)return;
+  tab='settings';render();
+  if(hasError){toast('Could not receive the backup file. Select it again in Settings.','bad');url.searchParams.delete('share-error');history.replaceState(null,'',url.pathname+url.search+url.hash);return}
+  navigator.serviceWorker.ready.then(reg=>{
+    const worker=reg.active||navigator.serviceWorker.controller;
+    if(!worker)throw new Error('No active service worker');
+    return new Promise((resolve,reject)=>{
+      const channel=new MessageChannel(),timeout=setTimeout(()=>{channel.port1.close();reject(new Error('Backup request timed out'))},10000);
+      channel.port1.onmessage=e=>{clearTimeout(timeout);channel.port1.close();resolve(e.data)};
+      worker.postMessage({type:'GET_SHARED_BACKUP'},[channel.port2])
+    }).then(data=>({data,worker}))
+  }).then(result=>{
+    const data=result.data;
+    if(!data||data.error||!data.found)throw new Error('No backup file was saved');
+    $('bk').value=data.text;
+    result.worker.postMessage({type:'ACK_SHARED_BACKUP'});
+    toast('Backup file loaded. Tap Restore from backup to apply it.');
+    url.searchParams.delete('share-target');history.replaceState(null,'',url.pathname+url.search+url.hash)
+  }).catch(()=>toast('Could not load the shared backup. Select it again in Settings.','bad'))
+}
 function install(){if(inst){inst.prompt();inst=null}else toast('In Chrome, tap the menu and choose Add to Home screen.')}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e});
 /* ---------- Delete (tap twice) ---------- */
@@ -197,7 +219,7 @@ function delItem(k,id){
   S[k]=S[k].filter(x=>x.id!==id);save();render();
 }
 load();render();
-if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(loadSharedBackup).catch(()=>{if(new URLSearchParams(location.search).has('share-target')){tab='settings';render();toast('Could not load the shared backup. Select it again in Settings.','bad')}}));
 </script>
 </body>
 </html>
